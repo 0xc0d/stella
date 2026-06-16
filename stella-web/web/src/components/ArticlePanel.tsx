@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { usePost, useUpdatePost } from "@/hooks/use-post";
+import { useSettings } from "@/hooks/use-settings";
 import { formatDate } from "@/lib/utils";
 
 interface ArticlePanelProps {
@@ -10,6 +11,14 @@ interface ArticlePanelProps {
 export function ArticlePanel({ postId, onClose }: ArticlePanelProps) {
   const { data: post, isLoading } = usePost(postId);
   const updatePost = useUpdatePost();
+  const { data: settings } = useSettings();
+  const fontMap: Record<string, string> = { sans: "sans-serif", serif: "Georgia, serif", mono: "monospace" };
+  const articleStyle = {
+    fontFamily: fontMap[settings?.font_family || "sans"],
+    fontSize: `${settings?.font_size || 16}px`,
+    lineHeight: settings?.line_height || "1.8",
+    maxWidth: `${settings?.content_width || 700}px`,
+  };
 
   useEffect(() => {
     if (post && !post.is_read) {
@@ -82,7 +91,7 @@ export function ArticlePanel({ postId, onClose }: ArticlePanelProps) {
       <hr className="border-border mb-4" />
 
       {post.text ? (
-        <article className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap leading-relaxed">
+        <article style={articleStyle} className="prose prose-sm dark:prose-invert max-w-none whitespace-pre-wrap leading-relaxed">
           {post.text}
         </article>
       ) : (

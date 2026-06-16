@@ -2,6 +2,7 @@ import { useSites } from "@/hooks/use-sites";
 import { useTags } from "@/hooks/use-tags";
 import { cn } from "@/lib/utils";
 import type { Site } from "@/lib/types";
+import { ThemeToggle } from "./ThemeToggle";
 
 interface SidebarProps {
   activeSite: string | null;
@@ -10,6 +11,7 @@ interface SidebarProps {
   onSelectTag: (tag: string | null) => void;
   showBookmarks: boolean;
   onToggleBookmarks: () => void;
+  onOpenSettings: () => void;
 }
 
 const LANG_FLAGS: Record<string, string> = {
@@ -26,6 +28,7 @@ export function Sidebar({
   onSelectTag,
   showBookmarks,
   onToggleBookmarks,
+  onOpenSettings,
 }: SidebarProps) {
   const { data: sites } = useSites();
   const { data: tags } = useTags();
@@ -102,6 +105,16 @@ export function Sidebar({
           ★ Bookmarks
         </button>
       </section>
+
+      <div className="mt-auto pt-4 border-t border-border space-y-1">
+        <ThemeToggle />
+        <button
+          onClick={onOpenSettings}
+          className="w-full text-left text-sm px-2 py-1 rounded hover:bg-accent"
+        >
+          ⚙ Settings
+        </button>
+      </div>
     </aside>
   );
 }
