@@ -11,19 +11,24 @@ import (
 
 	"github.com/0xc0d/stella-web/internal/auth"
 	"github.com/0xc0d/stella-web/internal/db"
+	"github.com/0xc0d/stella-web/internal/ws"
 )
 
 type Server struct {
-	db     *db.DB
-	auth   *auth.Auth
-	router chi.Router
+	db      *db.DB
+	auth    *auth.Auth
+	hub     *ws.Hub
+	router  chi.Router
+	version string
 }
 
-func New(database *db.DB, a *auth.Auth, staticFS *embed.FS) *Server {
+func New(database *db.DB, a *auth.Auth, staticFS *embed.FS, version string) *Server {
 	s := &Server{
-		db:     database,
-		auth:   a,
-		router: chi.NewRouter(),
+		db:      database,
+		auth:    a,
+		hub:     ws.NewHub(),
+		router:  chi.NewRouter(),
+		version: version,
 	}
 
 	s.router.Use(chiMiddleware.Logger)
@@ -31,6 +36,10 @@ func New(database *db.DB, a *auth.Auth, staticFS *embed.FS) *Server {
 
 	s.router.Post("/api/auth/login", s.handleLogin)
 	s.router.Post("/api/auth/logout", s.handleLogout)
+	s.router.Get("/api/ws", s.hub.HandleWS)
+	s.router.Get("/api/version", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"version": s.version})
+	})
 
 	s.router.Group(func(r chi.Router) {
 		r.Use(s.AuthRequired)
@@ -47,6 +56,13 @@ func New(database *db.DB, a *auth.Auth, staticFS *embed.FS) *Server {
 		r.Post("/api/tags", s.handleCreateTag)
 		r.Delete("/api/tags/{id}", s.handleDeleteTag)
 
+		r.Get("/api/posts/{id}/annotations", s.handleListAnnotations)
+		r.Post("/api/posts/{id}/annotations", s.handleCreateAnnotation)
+		r.Patch("/api/annotations/{id}", s.handleUpdateAnnotation)
+		r.Delete("/api/annotations/{id}", s.handleDeleteAnnotation)
+		r.Get("/api/annotations", s.handleListAnnotatedPosts)
+
+		r.Get("/api/stats/monthly", s.handleMonthlyCounts)
 		r.Get("/api/search", s.handleSearch)
 
 		r.Get("/api/filters", s.handleListFilters)
@@ -55,6 +71,11 @@ func New(database *db.DB, a *auth.Auth, staticFS *embed.FS) *Server {
 
 		r.Get("/api/settings", s.handleGetSettings)
 		r.Put("/api/settings", s.handleUpdateSettings)
+
+		r.Post("/api/import", s.handleImport)
+
+		r.Post("/api/sites/{slug}/scrape", s.handleScrapeSite)
+		r.Post("/api/scrape", s.handleScrapeAll)
 	})
 
 	if staticFS != nil {

@@ -1,17 +1,41 @@
-import { useState } from "react";
-import { usePosts } from "@/hooks/use-posts";
+import { useState, useEffect, useRef } from "react";
+import { useInfinitePosts } from "@/hooks/use-posts";
+import { useUpdatePost } from "@/hooks/use-post";
 import { PostCard } from "./PostCard";
-import type { PostListParams } from "@/lib/types";
+import { TagPopup } from "./TagPopup";
+import type { Post, PostListParams } from "@/lib/types";
+import { Loader2, BookmarkPlus, BookmarkMinus, Eye, EyeOff, ExternalLink, Copy, Tag } from "lucide-react";
 
 interface PostListProps {
   params: PostListParams;
   selectedPostId: number | null;
   onSelectPost: (id: number) => void;
+  highlightTerms?: string[];
 }
 
-export function PostList({ params, selectedPostId, onSelectPost }: PostListProps) {
-  const [page, setPage] = useState(1);
-  const { data, isLoading } = usePosts({ ...params, page });
+export function PostList({ params, selectedPostId, onSelectPost, highlightTerms = [] }: PostListProps) {
+  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
+    useInfinitePosts(params);
+  const updatePost = useUpdatePost();
+
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ post: Post; x: number; y: number } | null>(null);
+  const [tagPopup, setTagPopup] = useState<{ postId: number; tags: string[]; x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+          fetchNextPage();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   if (isLoading && !data) {
     return (
@@ -19,46 +43,134 @@ export function PostList({ params, selectedPostId, onSelectPost }: PostListProps
     );
   }
 
-  if (!data?.posts?.length) {
+  const allPosts = data?.pages.flatMap((p) => p.posts ?? []) ?? [];
+  const total = data?.pages[0]?.total ?? 0;
+  const dimRead = !params.bookmarked && !params.tag;
+
+  if (!allPosts.length) {
     return (
       <div className="p-4 text-muted-foreground text-sm">No posts found.</div>
     );
   }
 
+  function handleContextMenu(e: React.MouseEvent, post: Post) {
+    setCtxMenu({ post, x: e.clientX, y: e.clientY });
+    setTagPopup(null);
+  }
+
+  function closeCtx() {
+    setCtxMenu(null);
+  }
+
+  function handleToggleRead(id: number, read: boolean) {
+    updatePost.mutate({ id, data: { is_read: read } });
+    closeCtx();
+  }
+
+  function handleToggleBookmark(id: number, bookmarked: boolean) {
+    updatePost.mutate({ id, data: { is_bookmarked: bookmarked } });
+    closeCtx();
+  }
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground">
-        {data.total} posts · page {data.page}/{data.total_pages}
+    <div className="overflow-y-auto flex-1 flex flex-col">
+      <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground shrink-0">
+        {total} posts
       </div>
 
       <div className="flex-1 overflow-y-auto p-1 space-y-0.5">
-        {data.posts.map((post) => (
+        {allPosts.map((post) => (
           <PostCard
             key={post.id}
             post={post}
             isSelected={post.id === selectedPostId}
             onClick={() => onSelectPost(post.id)}
+            dimRead={dimRead}
+            onContextMenu={handleContextMenu}
+            highlightTerms={highlightTerms}
           />
         ))}
+
+        <div ref={sentinelRef} className="h-4" />
+
+        {isFetchingNextPage && (
+          <div className="flex justify-center py-3 text-muted-foreground text-sm gap-2">
+            <Loader2 size={14} className="animate-spin mt-0.5" />
+            Loading more...
+          </div>
+        )}
       </div>
 
-      {data.total_pages > 1 && (
-        <div className="px-3 py-2 border-t border-border flex gap-2 justify-center">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-            className="text-sm px-2 py-1 rounded bg-muted disabled:opacity-30"
+      {/* Single shared context menu */}
+      {ctxMenu && (
+        <>
+          <div className="fixed inset-0 z-[60]" onClick={closeCtx} onContextMenu={(e) => { e.preventDefault(); closeCtx(); }} />
+          <div
+            className="fixed z-[61] bg-background border border-border rounded-md shadow-lg py-1 min-w-[180px]"
+            style={{ left: ctxMenu.x, top: ctxMenu.y }}
           >
-            ← Prev
-          </button>
-          <button
-            onClick={() => setPage((p) => Math.min(data.total_pages, p + 1))}
-            disabled={page >= data.total_pages}
-            className="text-sm px-2 py-1 rounded bg-muted disabled:opacity-30"
-          >
-            Next →
-          </button>
-        </div>
+            <button
+              onClick={() => handleToggleRead(ctxMenu.post.id, !ctxMenu.post.is_read)}
+              className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2"
+            >
+              {ctxMenu.post.is_read ? <EyeOff size={13} /> : <Eye size={13} />}
+              {ctxMenu.post.is_read ? "Mark unread" : "Mark read"}
+            </button>
+            <button
+              onClick={() => handleToggleBookmark(ctxMenu.post.id, !ctxMenu.post.is_bookmarked)}
+              className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2"
+            >
+              {ctxMenu.post.is_bookmarked ? <BookmarkMinus size={13} /> : <BookmarkPlus size={13} />}
+              {ctxMenu.post.is_bookmarked ? "Remove bookmark" : "Bookmark"}
+            </button>
+            <button
+              onClick={() => {
+                setTagPopup({
+                  postId: ctxMenu.post.id,
+                  tags: ctxMenu.post.tags ?? [],
+                  x: ctxMenu.x,
+                  y: ctxMenu.y,
+                });
+                closeCtx();
+              }}
+              className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2"
+            >
+              <Tag size={13} /> Add tags
+            </button>
+            <hr className="border-border my-1" />
+            <button
+              onClick={() => { navigator.clipboard.writeText(ctxMenu.post.url); closeCtx(); }}
+              className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2"
+            >
+              <ExternalLink size={13} /> Copy link
+            </button>
+            <button
+              onClick={() => { navigator.clipboard.writeText(ctxMenu.post.title); closeCtx(); }}
+              className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2"
+            >
+              <Copy size={13} /> Copy title
+            </button>
+            <button
+              onClick={() => {
+                window.open(ctxMenu.post.url, "_blank", "noopener,noreferrer");
+                closeCtx();
+              }}
+              className="w-full text-left px-3 py-1.5 text-sm hover:bg-muted flex items-center gap-2"
+            >
+              <ExternalLink size={13} /> Open source
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Tag popup (opens from context menu) */}
+      {tagPopup && (
+        <TagPopup
+          postId={tagPopup.postId}
+          currentTagNames={tagPopup.tags}
+          position={{ x: tagPopup.x, y: tagPopup.y }}
+          onClose={() => setTagPopup(null)}
+        />
       )}
     </div>
   );

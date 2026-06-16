@@ -19,8 +19,8 @@ func testServer(t *testing.T) (*Server, *db.DB) {
 	}
 	t.Cleanup(func() { d.Close() })
 
-	a := auth.New("testpass")
-	s := New(d, a, nil)
+	a := auth.New("testpass", d)
+	s := New(d, a, nil, "test")
 	return s, d
 }
 

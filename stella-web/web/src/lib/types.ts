@@ -6,6 +6,8 @@ export interface Site {
   type: string;
   language: string;
   enabled: boolean;
+  last_error?: string;
+  last_scraped?: string;
   post_count: number;
   unread_count: number;
 }
@@ -60,6 +62,28 @@ export interface SavedFilter {
   created_at: string;
 }
 
+export interface Annotation {
+  id: number;
+  post_id: number;
+  text: string;
+  note?: string;
+  start_offset?: number;
+  end_offset?: number;
+  color: string;
+  created_at: string;
+}
+
+export interface AnnotatedPostSummary {
+  id: number;
+  title: string;
+  title_translated?: string;
+  date: string;
+  site_name: string;
+  site_slug: string;
+  annotation_count: number;
+  last_annotated: string;
+}
+
 export interface PostListParams {
   site?: string;
   q?: string;
@@ -69,6 +93,11 @@ export interface PostListParams {
   bookmarked?: boolean;
   unread?: boolean;
   language?: string;
+  annotated?: boolean;
+  title_words?: string;
+  title_mode?: "any" | "all";
+  text_words?: string;
+  text_mode?: "any" | "all";
   page?: number;
   limit?: number;
 }

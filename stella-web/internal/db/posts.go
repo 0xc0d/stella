@@ -35,7 +35,7 @@ func (d *DB) InsertPost(p models.Post) (int64, error) {
 
 func (d *DB) GetPost(id int64) (*models.Post, error) {
 	var p models.Post
-	err := d.db.QueryRow(`
+	err := d.read.QueryRow(`
 		SELECT p.id, p.site_id, p.title, p.title_translated, p.url, p.norm_url,
 			   p.date, p.text, p.text_translated, p.language, p.is_read, p.is_bookmarked,
 			   p.created_at, s.name, s.slug
@@ -55,9 +55,7 @@ func (d *DB) GetPost(id int64) (*models.Post, error) {
 	return &p, nil
 }
 
-func (d *DB) ListPosts(params models.PostListParams) (*models.PostListResult, error) {
-	params.SetDefaults()
-
+func buildWhereClause(params models.PostListParams) (string, []any) {
 	var where []string
 	var args []any
 
@@ -87,15 +85,39 @@ func (d *DB) ListPosts(params models.PostListParams) (*models.PostListResult, er
 		where = append(where, "s.language = ?")
 		args = append(args, params.Language)
 	}
-
-	whereClause := ""
-	if len(where) > 0 {
-		whereClause = "WHERE " + strings.Join(where, " AND ")
+	if params.Annotated != nil && *params.Annotated {
+		where = append(where, "p.id IN (SELECT DISTINCT post_id FROM annotations)")
 	}
+	if params.Query != "" {
+		where = append(where, "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)")
+		args = append(args, "{title title_translated}: "+escapeFTS(params.Query))
+	}
+	if params.TitleWords != "" {
+		ftsQ, ftsArgs := buildFTSWordFilter(params.TitleWords, params.TitleMode, "title title_translated")
+		where = append(where, ftsQ)
+		args = append(args, ftsArgs...)
+	}
+	if params.TextWords != "" {
+		ftsQ, ftsArgs := buildFTSWordFilter(params.TextWords, params.TextMode, "text text_translated")
+		where = append(where, ftsQ)
+		args = append(args, ftsArgs...)
+	}
+
+	clause := ""
+	if len(where) > 0 {
+		clause = "WHERE " + strings.Join(where, " AND ")
+	}
+	return clause, args
+}
+
+func (d *DB) ListPosts(params models.PostListParams) (*models.PostListResult, error) {
+	params.SetDefaults()
+
+	whereClause, args := buildWhereClause(params)
 
 	var total int
 	countSQL := fmt.Sprintf(`SELECT COUNT(*) FROM posts p JOIN sites s ON s.id = p.site_id %s`, whereClause)
-	if err := d.db.QueryRow(countSQL, args...).Scan(&total); err != nil {
+	if err := d.read.QueryRow(countSQL, args...).Scan(&total); err != nil {
 		return nil, err
 	}
 
@@ -112,13 +134,13 @@ func (d *DB) ListPosts(params models.PostListParams) (*models.PostListResult, er
 		LIMIT ? OFFSET ?`, whereClause)
 
 	listArgs := append(args, params.Limit, offset)
-	rows, err := d.db.Query(listSQL, listArgs...)
+	rows, err := d.read.Query(listSQL, listArgs...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var posts []models.Post
+	posts := make([]models.Post, 0)
 	for rows.Next() {
 		var p models.Post
 		if err := rows.Scan(&p.ID, &p.SiteID, &p.Title, &p.TitleTranslated, &p.URL, &p.Date,
@@ -151,7 +173,7 @@ func (d *DB) SearchPosts(query string, limit int) ([]models.Post, error) {
 	if limit < 1 || limit > 100 {
 		limit = 20
 	}
-	rows, err := d.db.Query(`
+	rows, err := d.read.Query(`
 		SELECT p.id, p.site_id, p.title, p.title_translated, p.url, p.date,
 			   p.language, p.is_read, p.is_bookmarked, p.created_at, s.name, s.slug,
 			   snippet(posts_fts, 0, '<mark>', '</mark>', '…', 32) AS snippet
@@ -166,7 +188,7 @@ func (d *DB) SearchPosts(query string, limit int) ([]models.Post, error) {
 	}
 	defer rows.Close()
 
-	var posts []models.Post
+	posts := make([]models.Post, 0)
 	for rows.Next() {
 		var p models.Post
 		var snippet sql.NullString
@@ -178,4 +200,122 @@ func (d *DB) SearchPosts(query string, limit int) ([]models.Post, error) {
 		posts = append(posts, p)
 	}
 	return posts, rows.Err()
+}
+
+type MonthCount struct {
+	Month string `json:"month"`
+	Count int    `json:"count"`
+}
+
+func (d *DB) GetTimelineCounts(params models.PostListParams, granularity string) ([]MonthCount, error) {
+	whereClause, args := buildWhereClause(params)
+
+	// Exclude archive sites from timeline (they have old dates that skew the chart)
+	if whereClause == "" {
+		whereClause = "WHERE s.type != 'archive'"
+	} else {
+		whereClause += " AND s.type != 'archive'"
+	}
+
+	dateFmt := "%Y-%m"
+	if granularity == "daily" {
+		dateFmt = "%Y-%m-%d"
+	}
+
+	query := fmt.Sprintf(`
+		SELECT strftime('%s',
+			CASE
+				WHEN p.date LIKE '%%/%%/%%%%' THEN substr(p.date,-4) || '-' || substr(p.date,4,2) || '-' || substr(p.date,1,2)
+				WHEN p.date LIKE '%%.%%.%%%%' THEN substr(p.date,7,4) || '-' || substr(p.date,4,2) || '-' || substr(p.date,1,2)
+				ELSE p.date
+			END
+		) AS period, COUNT(*) AS cnt
+		FROM posts p
+		JOIN sites s ON s.id = p.site_id
+		%s
+		GROUP BY period
+		HAVING period IS NOT NULL
+		ORDER BY period`, dateFmt, whereClause)
+
+	rows, err := d.read.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	counts := make([]MonthCount, 0)
+	for rows.Next() {
+		var mc MonthCount
+		if err := rows.Scan(&mc.Month, &mc.Count); err != nil {
+			return nil, err
+		}
+		counts = append(counts, mc)
+	}
+	return counts, rows.Err()
+}
+
+func buildWordFilter(words string, mode string, cols []string) (string, []any) {
+	var parts []string
+	for _, p := range strings.Split(words, "|||") {
+		if t := strings.TrimSpace(p); t != "" {
+			parts = append(parts, t)
+		}
+	}
+	if len(parts) == 0 {
+		return "1=1", nil
+	}
+
+	joiner := " OR "
+	if mode == "all" {
+		joiner = " AND "
+	}
+
+	var clauses []string
+	var args []any
+	for _, word := range parts {
+		var colClauses []string
+		for _, col := range cols {
+			colClauses = append(colClauses, fmt.Sprintf("COALESCE(%s,'') LIKE ?", col))
+			args = append(args, "%"+word+"%")
+		}
+		clauses = append(clauses, "("+strings.Join(colClauses, " OR ")+")")
+	}
+	return "(" + strings.Join(clauses, joiner) + ")", args
+}
+
+func escapeFTS(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case '"', '*', '(', ')', '{', '}', '^', ':', '-':
+			b.WriteRune(' ')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func buildFTSWordFilter(words string, mode string, cols string) (string, []any) {
+	var parts []string
+	for _, p := range strings.Split(words, "|||") {
+		if t := strings.TrimSpace(p); t != "" {
+			parts = append(parts, escapeFTS(t))
+		}
+	}
+	if len(parts) == 0 {
+		return "1=1", nil
+	}
+
+	joiner := " OR "
+	if mode == "all" {
+		joiner = " AND "
+	}
+
+	ftsExpr := "{" + cols + "}: (" + strings.Join(parts, joiner) + ")"
+	return "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)", []any{ftsExpr}
 }

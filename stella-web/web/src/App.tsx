@@ -4,8 +4,11 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
 import { LoginPage } from "@/pages/LoginPage";
 import { MainPage } from "@/pages/MainPage";
+import { ThemePreview } from "@/pages/ThemePreview";
+import { ImportPage } from "@/pages/ImportPage";
+import { ThemeProvider } from "@/lib/theme-provider";
 
-function App() {
+function AppRoutes() {
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -25,27 +28,43 @@ function App() {
   }
 
   return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            authed ? (
+              <Navigate to="/" />
+            ) : (
+              <LoginPage onLogin={() => setAuthed(true)} />
+            )
+          }
+        />
+        <Route
+          path="/themes"
+          element={authed ? <ThemePreview /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/import"
+          element={authed ? <ImportPage /> : <Navigate to="/login" />}
+        />
+        <Route
+          path="/*"
+          element={
+            authed ? <MainPage /> : <Navigate to="/login" />
+          }
+        />
+      </Routes>
+    </BrowserRouter>
+  );
+}
+
+function App() {
+  return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route
-            path="/login"
-            element={
-              authed ? (
-                <Navigate to="/" />
-              ) : (
-                <LoginPage onLogin={() => setAuthed(true)} />
-              )
-            }
-          />
-          <Route
-            path="/*"
-            element={
-              authed ? <MainPage /> : <Navigate to="/login" />
-            }
-          />
-        </Routes>
-      </BrowserRouter>
+      <ThemeProvider>
+        <AppRoutes />
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

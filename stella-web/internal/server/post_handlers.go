@@ -19,6 +19,11 @@ func (s *Server) handleListPosts(w http.ResponseWriter, r *http.Request) {
 		Bookmarked: parseBoolParam(r, "bookmarked"),
 		Unread:     parseBoolParam(r, "unread"),
 		Language:   r.URL.Query().Get("language"),
+		Annotated:  parseBoolParam(r, "annotated"),
+		TitleWords: r.URL.Query().Get("title_words"),
+		TitleMode:  r.URL.Query().Get("title_mode"),
+		TextWords:  r.URL.Query().Get("text_words"),
+		TextMode:   r.URL.Query().Get("text_mode"),
 		Page:       parseIntParam(r, "page", 1),
 		Limit:      parseIntParam(r, "limit", 50),
 	}
@@ -92,6 +97,34 @@ func (s *Server) handleSetPostTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleMonthlyCounts(w http.ResponseWriter, r *http.Request) {
+	params := models.PostListParams{
+		SiteSlug:   r.URL.Query().Get("site"),
+		Query:      r.URL.Query().Get("q"),
+		TagName:    r.URL.Query().Get("tag"),
+		DateFrom:   r.URL.Query().Get("date_from"),
+		DateTo:     r.URL.Query().Get("date_to"),
+		Bookmarked: parseBoolParam(r, "bookmarked"),
+		Unread:     parseBoolParam(r, "unread"),
+		Language:   r.URL.Query().Get("language"),
+		Annotated:  parseBoolParam(r, "annotated"),
+		TitleWords: r.URL.Query().Get("title_words"),
+		TitleMode:  r.URL.Query().Get("title_mode"),
+		TextWords:  r.URL.Query().Get("text_words"),
+		TextMode:   r.URL.Query().Get("text_mode"),
+	}
+	granularity := r.URL.Query().Get("granularity")
+	if granularity == "" {
+		granularity = "monthly"
+	}
+	counts, err := s.db.GetTimelineCounts(params, granularity)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, counts)
 }
 
 func (s *Server) handleBulkUpdatePosts(w http.ResponseWriter, r *http.Request) {

@@ -88,6 +88,22 @@ var migrations = []string{
 
 	CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
 	INSERT INTO schema_version (version) VALUES (0);`,
+
+	`ALTER TABLE sites ADD COLUMN last_error TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE sites ADD COLUMN last_scraped TEXT NOT NULL DEFAULT '';`,
+
+	`CREATE TABLE IF NOT EXISTS sessions (
+		token      TEXT PRIMARY KEY,
+		expires_at TEXT NOT NULL
+	);`,
+
+	`CREATE INDEX IF NOT EXISTS idx_annotations_post_id ON annotations(post_id);`,
+
+	`DELETE FROM posts WHERE id NOT IN (
+	   SELECT MIN(id) FROM posts GROUP BY site_id, title
+	 );
+	 DELETE FROM posts_fts WHERE rowid NOT IN (SELECT id FROM posts);
+	 CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_site_title ON posts(site_id, title);`,
 }
 
 func (d *DB) migrate() error {

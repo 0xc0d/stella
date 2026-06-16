@@ -3,22 +3,26 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"sync"
 	"time"
 
 	"github.com/0xc0d/stella-web/internal/models"
 )
 
-type Auth struct {
-	password string
-	sessions map[string]models.Session
-	mu       sync.RWMutex
+type SessionStore interface {
+	SaveSession(token string, expiresAt time.Time) error
+	DeleteSession(token string) error
+	ValidateSession(token string) (bool, error)
 }
 
-func New(password string) *Auth {
+type Auth struct {
+	password string
+	store    SessionStore
+}
+
+func New(password string, store SessionStore) *Auth {
 	return &Auth{
 		password: password,
-		sessions: make(map[string]models.Session),
+		store:    store,
 	}
 }
 
@@ -36,35 +40,21 @@ func (a *Auth) CreateSession(remember bool) models.Session {
 		expiry = 30 * 24 * time.Hour
 	}
 
+	expiresAt := time.Now().Add(expiry)
 	session := models.Session{
 		Token:     token,
-		ExpiresAt: time.Now().Add(expiry),
+		ExpiresAt: expiresAt,
 	}
 
-	a.mu.Lock()
-	a.sessions[token] = session
-	a.mu.Unlock()
-
+	a.store.SaveSession(token, expiresAt)
 	return session
 }
 
 func (a *Auth) ValidateSession(token string) bool {
-	a.mu.RLock()
-	session, ok := a.sessions[token]
-	a.mu.RUnlock()
-
-	if !ok {
-		return false
-	}
-	if time.Now().After(session.ExpiresAt) {
-		a.DestroySession(token)
-		return false
-	}
-	return true
+	valid, _ := a.store.ValidateSession(token)
+	return valid
 }
 
 func (a *Auth) DestroySession(token string) {
-	a.mu.Lock()
-	delete(a.sessions, token)
-	a.mu.Unlock()
+	a.store.DeleteSession(token)
 }

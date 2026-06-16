@@ -3,17 +3,19 @@ package models
 import "time"
 
 type Site struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Slug      string `json:"slug"`
-	BaseURL   string `json:"base_url"`
-	Type      string `json:"type"`
-	Config    string `json:"config"`
-	Language  string `json:"language"`
-	Enabled   bool   `json:"enabled"`
-	CreatedAt string `json:"created_at"`
-	PostCount   int `json:"post_count,omitempty"`
-	UnreadCount int `json:"unread_count,omitempty"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Slug        string `json:"slug"`
+	BaseURL     string `json:"base_url"`
+	Type        string `json:"type"`
+	Config      string `json:"config"`
+	Language    string `json:"language"`
+	Enabled     bool   `json:"enabled"`
+	LastError   string `json:"last_error,omitempty"`
+	LastScraped string `json:"last_scraped,omitempty"`
+	CreatedAt   string `json:"created_at"`
+	PostCount   int    `json:"post_count,omitempty"`
+	UnreadCount int    `json:"unread_count,omitempty"`
 }
 
 type Post struct {
@@ -80,6 +82,17 @@ type Clipping struct {
 	CreatedAt string  `json:"created_at"`
 }
 
+type AnnotatedPostSummary struct {
+	ID              int64   `json:"id"`
+	Title           string  `json:"title"`
+	TitleTranslated *string `json:"title_translated,omitempty"`
+	Date            string  `json:"date"`
+	SiteName        string  `json:"site_name"`
+	SiteSlug        string  `json:"site_slug"`
+	AnnotationCount int     `json:"annotation_count"`
+	LastAnnotated   string  `json:"last_annotated"`
+}
+
 type PostListParams struct {
 	SiteSlug   string
 	Query      string
@@ -89,6 +102,11 @@ type PostListParams struct {
 	Bookmarked *bool
 	Unread     *bool
 	Language   string
+	Annotated  *bool
+	TitleWords string
+	TitleMode  string // "any" or "all"
+	TextWords  string
+	TextMode   string // "any" or "all"
 	Page       int
 	Limit      int
 }

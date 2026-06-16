@@ -1,0 +1,12 @@
+services:
+  stella-web:
+    build: .
+    container_name: stella-web
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - STELLA_PASSWORD=orange
+    command: ["./stella-web", "-db", "/app/data/stella.db"]

@@ -8,7 +8,8 @@ import (
 )
 
 type DB struct {
-	db *sql.DB
+	db   *sql.DB
+	read *sql.DB
 }
 
 func Open(path string) (*DB, error) {
@@ -19,15 +20,25 @@ func Open(path string) (*DB, error) {
 	}
 	sqlDB.SetMaxOpenConns(1)
 
-	d := &DB{db: sqlDB}
+	readDSN := fmt.Sprintf("file:%s?_journal_mode=WAL&_foreign_keys=on&_busy_timeout=5000&mode=ro", path)
+	readDB, err := sql.Open("sqlite3", readDSN)
+	if err != nil {
+		sqlDB.Close()
+		return nil, fmt.Errorf("open read db: %w", err)
+	}
+	readDB.SetMaxOpenConns(4)
+
+	d := &DB{db: sqlDB, read: readDB}
 	if err := d.migrate(); err != nil {
 		sqlDB.Close()
+		readDB.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return d, nil
 }
 
 func (d *DB) Close() error {
+	d.read.Close()
 	return d.db.Close()
 }
 

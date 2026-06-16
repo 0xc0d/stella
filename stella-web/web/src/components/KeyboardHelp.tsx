@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+
 interface KeyboardHelpProps {
   open: boolean;
   onClose: () => void;
@@ -22,7 +24,16 @@ export function KeyboardHelp({ open, onClose }: KeyboardHelpProps) {
         className="bg-background border border-border rounded-lg p-6 w-80 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="font-semibold mb-3">Keyboard Shortcuts</h2>
+        <div className="flex justify-between items-center mb-3">
+          <h2 className="font-semibold">Keyboard Shortcuts</h2>
+          <button
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground"
+            title="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
         <div className="space-y-2">
           {SHORTCUTS.map((s) => (
             <div key={s.key} className="flex justify-between text-sm">

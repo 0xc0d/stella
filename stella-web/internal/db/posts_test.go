@@ -1,6 +1,8 @@
 package db
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/0xc0d/stella-web/internal/models"
@@ -52,7 +54,7 @@ func TestListPosts_Pagination(t *testing.T) {
 
 	for i := 0; i < 5; i++ {
 		d.InsertPost(models.Post{
-			SiteID: siteID, Title: "Post", URL: "https://test.com/" + string(rune('a'+i)),
+			SiteID: siteID, Title: fmt.Sprintf("Post %d", i), URL: "https://test.com/" + string(rune('a'+i)),
 			NormURL: "https://test.com/" + string(rune('a'+i)), Date: "2026-06-15 10:00",
 		})
 	}
@@ -267,4 +269,284 @@ func TestListPosts_UnreadFilter(t *testing.T) {
 	if len(result.Posts) > 0 && result.Posts[0].Title != "Unread post" {
 		t.Errorf("unexpected title: %q", result.Posts[0].Title)
 	}
+}
+
+func TestBuildWordFilter(t *testing.T) {
+	tests := []struct {
+		name      string
+		words     string
+		mode      string
+		cols      []string
+		wantJoin  string
+		wantArgs  int
+	}{
+		{"empty words", "", "any", []string{"title"}, "1=1", 0},
+		{"single word any", "hello", "any", []string{"title"}, "COALESCE", 1},
+		{"two words any mode", "hello|||world", "any", []string{"title"}, " OR ", 2},
+		{"two words all mode", "hello|||world", "all", []string{"title"}, " AND ", 2},
+		{"two columns doubles args", "test", "any", []string{"title", "text"}, "COALESCE", 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clause, args := buildWordFilter(tt.words, tt.mode, tt.cols)
+			if !strings.Contains(clause, tt.wantJoin) {
+				t.Errorf("clause %q missing %q", clause, tt.wantJoin)
+			}
+			if len(args) < tt.wantArgs {
+				t.Errorf("expected at least %d args, got %d", tt.wantArgs, len(args))
+			}
+		})
+	}
+}
+
+func TestListPosts_EmptyReturnsEmptySlice(t *testing.T) {
+	d := testDB(t)
+	result, err := d.ListPosts(models.PostListParams{})
+	if err != nil {
+		t.Fatalf("ListPosts: %v", err)
+	}
+	if result.Posts == nil {
+		t.Error("Posts should be empty slice [], not nil")
+	}
+	if len(result.Posts) != 0 {
+		t.Errorf("expected 0 posts, got %d", len(result.Posts))
+	}
+}
+
+func TestListPosts_WordFilters(t *testing.T) {
+	d := testDB(t)
+	siteID := seedSite(t, d)
+
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Iran sanctions news",
+		URL: "https://test.com/iran", NormURL: "https://test.com/iran", Date: "2026-01-01",
+		Text: strPtr("Article about Iran policy changes"),
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Gaza humanitarian crisis",
+		URL: "https://test.com/gaza", NormURL: "https://test.com/gaza", Date: "2026-01-02",
+		Text: strPtr("Report on Gaza situation"),
+	})
+
+	// Title filter: any word
+	result, _ := d.ListPosts(models.PostListParams{TitleWords: "Iran", TitleMode: "any"})
+	if result.Total != 1 {
+		t.Errorf("title 'Iran' any: expected 1, got %d", result.Total)
+	}
+
+	// Title filter: any of two words
+	result, _ = d.ListPosts(models.PostListParams{TitleWords: "Iran|||Gaza", TitleMode: "any"})
+	if result.Total != 2 {
+		t.Errorf("title 'Iran|||Gaza' any: expected 2, got %d", result.Total)
+	}
+
+	// Title filter: all of two words (no match)
+	result, _ = d.ListPosts(models.PostListParams{TitleWords: "Iran|||Gaza", TitleMode: "all"})
+	if result.Total != 0 {
+		t.Errorf("title 'Iran|||Gaza' all: expected 0, got %d", result.Total)
+	}
+
+	// Text filter
+	result, _ = d.ListPosts(models.PostListParams{TextWords: "policy", TextMode: "any"})
+	if result.Total != 1 {
+		t.Errorf("text 'policy': expected 1, got %d", result.Total)
+	}
+}
+
+func TestGetTimelineCounts_MonthlySingleSite(t *testing.T) {
+	d := testDB(t)
+	siteID := seedSite(t, d)
+
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Jan post 1",
+		URL: "https://test.com/j1", NormURL: "https://test.com/j1", Date: "2026-01-15",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Jan post 2",
+		URL: "https://test.com/j2", NormURL: "https://test.com/j2", Date: "2026-01-20",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Feb post",
+		URL: "https://test.com/f1", NormURL: "https://test.com/f1", Date: "2026-02-05",
+	})
+
+	counts, err := d.GetTimelineCounts(models.PostListParams{SiteSlug: "test"}, "monthly")
+	if err != nil {
+		t.Fatalf("GetTimelineCounts: %v", err)
+	}
+	if len(counts) != 2 {
+		t.Fatalf("expected 2 months, got %d", len(counts))
+	}
+	if counts[0].Month != "2026-01" || counts[0].Count != 2 {
+		t.Errorf("expected 2026-01 count=2, got %s count=%d", counts[0].Month, counts[0].Count)
+	}
+	if counts[1].Month != "2026-02" || counts[1].Count != 1 {
+		t.Errorf("expected 2026-02 count=1, got %s count=%d", counts[1].Month, counts[1].Count)
+	}
+}
+
+func TestGetTimelineCounts_MonthlyAllSites(t *testing.T) {
+	d := testDB(t)
+
+	site1, _ := d.InsertSite(models.Site{
+		Name: "Site A", Slug: "site-a", BaseURL: "https://a.com",
+		Type: "alm", Config: "{}", Language: "en", Enabled: true,
+	})
+	site2, _ := d.InsertSite(models.Site{
+		Name: "Site B", Slug: "site-b", BaseURL: "https://b.com",
+		Type: "alm", Config: "{}", Language: "en", Enabled: true,
+	})
+
+	d.InsertPost(models.Post{
+		SiteID: site1, Title: "A Jan",
+		URL: "https://a.com/j", NormURL: "https://a.com/j", Date: "2026-01-10",
+	})
+	d.InsertPost(models.Post{
+		SiteID: site2, Title: "B Jan",
+		URL: "https://b.com/j", NormURL: "https://b.com/j", Date: "2026-01-25",
+	})
+	d.InsertPost(models.Post{
+		SiteID: site1, Title: "A Mar",
+		URL: "https://a.com/m", NormURL: "https://a.com/m", Date: "2026-03-01",
+	})
+
+	counts, err := d.GetTimelineCounts(models.PostListParams{}, "monthly")
+	if err != nil {
+		t.Fatalf("GetTimelineCounts: %v", err)
+	}
+	if len(counts) != 2 {
+		t.Fatalf("expected 2 months, got %d", len(counts))
+	}
+	if counts[0].Month != "2026-01" || counts[0].Count != 2 {
+		t.Errorf("expected 2026-01 count=2, got %s count=%d", counts[0].Month, counts[0].Count)
+	}
+	if counts[1].Month != "2026-03" || counts[1].Count != 1 {
+		t.Errorf("expected 2026-03 count=1, got %s count=%d", counts[1].Month, counts[1].Count)
+	}
+}
+
+func TestGetTimelineCounts_MonthlyWithSearchQuery(t *testing.T) {
+	d := testDB(t)
+	siteID := seedSite(t, d)
+
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "EU sanctions update",
+		URL: "https://test.com/s1", NormURL: "https://test.com/s1", Date: "2026-01-15",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Local weather forecast",
+		URL: "https://test.com/w1", NormURL: "https://test.com/w1", Date: "2026-01-20",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "More sanctions news",
+		URL: "https://test.com/s2", NormURL: "https://test.com/s2", Date: "2026-02-05",
+	})
+
+	counts, err := d.GetTimelineCounts(models.PostListParams{Query: "sanctions"}, "monthly")
+	if err != nil {
+		t.Fatalf("GetTimelineCounts: %v", err)
+	}
+	if len(counts) != 2 {
+		t.Fatalf("expected 2 months, got %d", len(counts))
+	}
+	if counts[0].Month != "2026-01" || counts[0].Count != 1 {
+		t.Errorf("expected 2026-01 count=1, got %s count=%d", counts[0].Month, counts[0].Count)
+	}
+	if counts[1].Month != "2026-02" || counts[1].Count != 1 {
+		t.Errorf("expected 2026-02 count=1, got %s count=%d", counts[1].Month, counts[1].Count)
+	}
+}
+
+func TestGetTimelineCounts_MonthlyWithTagFilter(t *testing.T) {
+	d := testDB(t)
+	siteID := seedSite(t, d)
+
+	id1, _ := d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Tagged post Jan",
+		URL: "https://test.com/t1", NormURL: "https://test.com/t1", Date: "2026-01-15",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Untagged post Jan",
+		URL: "https://test.com/u1", NormURL: "https://test.com/u1", Date: "2026-01-20",
+	})
+	id3, _ := d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Tagged post Feb",
+		URL: "https://test.com/t2", NormURL: "https://test.com/t2", Date: "2026-02-10",
+	})
+
+	tagID, _ := d.CreateTag("politics")
+	d.SetPostTags(id1, []int64{tagID})
+	d.SetPostTags(id3, []int64{tagID})
+
+	counts, err := d.GetTimelineCounts(models.PostListParams{TagName: "politics"}, "monthly")
+	if err != nil {
+		t.Fatalf("GetTimelineCounts: %v", err)
+	}
+	if len(counts) != 2 {
+		t.Fatalf("expected 2 months, got %d", len(counts))
+	}
+	if counts[0].Month != "2026-01" || counts[0].Count != 1 {
+		t.Errorf("expected 2026-01 count=1, got %s count=%d", counts[0].Month, counts[0].Count)
+	}
+	if counts[1].Month != "2026-02" || counts[1].Count != 1 {
+		t.Errorf("expected 2026-02 count=1, got %s count=%d", counts[1].Month, counts[1].Count)
+	}
+}
+
+func TestGetTimelineCounts_DailyGranularity(t *testing.T) {
+	d := testDB(t)
+	siteID := seedSite(t, d)
+
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Day 15 post 1",
+		URL: "https://test.com/d1", NormURL: "https://test.com/d1", Date: "2026-01-15",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Day 15 post 2",
+		URL: "https://test.com/d2", NormURL: "https://test.com/d2", Date: "2026-01-15",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Day 20 post",
+		URL: "https://test.com/d3", NormURL: "https://test.com/d3", Date: "2026-01-20",
+	})
+	d.InsertPost(models.Post{
+		SiteID: siteID, Title: "Feb post",
+		URL: "https://test.com/d4", NormURL: "https://test.com/d4", Date: "2026-02-05",
+	})
+
+	counts, err := d.GetTimelineCounts(models.PostListParams{}, "daily")
+	if err != nil {
+		t.Fatalf("GetTimelineCounts: %v", err)
+	}
+	if len(counts) != 3 {
+		t.Fatalf("expected 3 days, got %d", len(counts))
+	}
+	if counts[0].Month != "2026-01-15" || counts[0].Count != 2 {
+		t.Errorf("expected 2026-01-15 count=2, got %s count=%d", counts[0].Month, counts[0].Count)
+	}
+	if counts[1].Month != "2026-01-20" || counts[1].Count != 1 {
+		t.Errorf("expected 2026-01-20 count=1, got %s count=%d", counts[1].Month, counts[1].Count)
+	}
+	if counts[2].Month != "2026-02-05" || counts[2].Count != 1 {
+		t.Errorf("expected 2026-02-05 count=1, got %s count=%d", counts[2].Month, counts[2].Count)
+	}
+}
+
+func TestGetTimelineCounts_NoResults(t *testing.T) {
+	d := testDB(t)
+
+	counts, err := d.GetTimelineCounts(models.PostListParams{}, "monthly")
+	if err != nil {
+		t.Fatalf("GetTimelineCounts: %v", err)
+	}
+	if counts == nil {
+		t.Error("expected empty slice [], not nil")
+	}
+	if len(counts) != 0 {
+		t.Errorf("expected 0 results, got %d", len(counts))
+	}
+}
+
+func strPtr(s string) *string {
+	return &s
 }

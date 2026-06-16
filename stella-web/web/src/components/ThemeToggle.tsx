@@ -1,27 +1,33 @@
-import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
+import { Moon, Sun, Monitor } from "lucide-react";
+import { useTheme, type ThemeMode } from "@/lib/theme-provider";
+
+const options: ThemeMode[] = ["light", "dark", "auto"];
 
 export function ThemeToggle() {
-  const { data: settings } = useSettings();
-  const update = useUpdateSettings();
-
-  const current = settings?.theme || "auto";
-  const options = ["light", "dark", "auto"] as const;
+  const { mode, setMode } = useTheme();
 
   function cycle() {
-    const idx = options.indexOf(current as any);
+    const idx = options.indexOf(mode);
     const next = options[(idx + 1) % options.length];
-    update.mutate({ theme: next });
+    setMode(next);
   }
 
-  const icon = current === "dark" ? "\u{1F319}" : current === "light" ? "\u{2600}\u{FE0F}" : "\u{1F317}";
+  const icon =
+    mode === "dark" ? (
+      <Moon size={14} />
+    ) : mode === "light" ? (
+      <Sun size={14} />
+    ) : (
+      <Monitor size={14} />
+    );
 
   return (
     <button
       onClick={cycle}
-      className="text-sm px-2 py-1 rounded hover:bg-accent"
-      title={`Theme: ${current}`}
+      className="text-sm px-2 py-1 rounded hover:bg-accent flex items-center gap-1"
+      title={`Mode: ${mode}`}
     >
-      {icon} {current}
+      {icon} {mode}
     </button>
   );
 }

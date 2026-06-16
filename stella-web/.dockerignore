@@ -1,0 +1,10 @@
+/stella-web
+/stella-web-linux
+stella.db
+data/
+web/node_modules/
+web/dist/
+.git
+scripts/
+docs/
+*.md

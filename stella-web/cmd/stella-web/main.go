@@ -27,7 +27,8 @@ func main() {
 	}
 	defer database.Close()
 
-	a := auth.New(password)
-	srv := server.New(database, a, &stellaweb.StaticFS)
+	database.CleanExpiredSessions()
+	a := auth.New(password, database)
+	srv := server.New(database, a, &stellaweb.StaticFS, stellaweb.Version)
 	log.Fatal(srv.Run(*port))
 }
