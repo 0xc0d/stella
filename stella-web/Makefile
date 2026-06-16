@@ -2,19 +2,19 @@
 
 build: web/dist
 	cd web && npm run build
-	go build -o stella-web ./cmd/stella-web
+	go build -tags fts5 -o stella-web ./cmd/stella-web
 
 dev:
-	go run ./cmd/stella-web --db stella.db --port 8080
+	go run -tags fts5 ./cmd/stella-web --db stella.db --port 8080
 
 dev-frontend:
 	cd web && npm run dev
 
 import:
-	go run ./cmd/import --source ../
+	go run -tags fts5 ./cmd/import --source ../
 
 test:
-	go test ./...
+	go test -tags fts5 ./...
 
 clean:
 	rm -f stella-web
