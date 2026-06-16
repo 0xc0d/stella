@@ -37,7 +37,7 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
             <select
               value={fontFamily}
               onChange={(e) => set("font_family", e.target.value)}
-              className="w-full mt-1 px-2 py-1 border border-border rounded bg-background text-sm"
+              className="w-full mt-1 px-2 py-1 border border-border rounded bg-background text-foreground text-sm"
             >
               <option value="sans">Sans-serif</option>
               <option value="serif">Serif</option>

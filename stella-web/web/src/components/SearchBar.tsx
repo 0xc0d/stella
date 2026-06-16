@@ -28,7 +28,7 @@ export function SearchBar({ onSearch, focusRef }: SearchBarProps) {
         value={value}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Search posts... (/ to focus)"
-        className="w-full px-3 py-1.5 text-sm border border-border rounded-md bg-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        className="w-full px-3 py-1.5 text-sm border border-border rounded-md bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
       />
     </div>
   );

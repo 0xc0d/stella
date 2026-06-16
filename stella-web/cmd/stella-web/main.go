@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 
+	stellaweb "github.com/0xc0d/stella-web"
 	"github.com/0xc0d/stella-web/internal/auth"
 	"github.com/0xc0d/stella-web/internal/db"
 	"github.com/0xc0d/stella-web/internal/server"
@@ -27,6 +28,6 @@ func main() {
 	defer database.Close()
 
 	a := auth.New(password)
-	srv := server.New(database, a, nil)
+	srv := server.New(database, a, &stellaweb.StaticFS)
 	log.Fatal(srv.Run(*port))
 }

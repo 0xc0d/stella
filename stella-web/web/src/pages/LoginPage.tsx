@@ -22,7 +22,7 @@ export function LoginPage({ onLogin }: { onLogin: () => void }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4 p-8">
         <h1 className="text-2xl font-bold text-center tracking-wider">
           S T E L L A
