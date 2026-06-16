@@ -56,7 +56,7 @@ export const themes: Theme[] = [
       "primary-foreground": "oklch(0.205 0 0)",
       accent: "oklch(0.269 0 0)",
       "accent-foreground": "oklch(0.985 0 0)",
-      destructive: "oklch(0.396 0.141 25.723)",
+      destructive: "oklch(0.65 0.2 25)",
       ring: "oklch(0.439 0 0)",
     },
     style: { borderRadius: "0.375rem", fontWeight: "normal", cardShadow: "none" },

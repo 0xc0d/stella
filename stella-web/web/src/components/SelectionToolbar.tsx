@@ -72,7 +72,7 @@ export function SelectionToolbar({ position, onHighlight, onComment, onRemoveHig
           onClick={() => onComment(existingColor || "yellow")}
         >
           <MessageSquare size={14} className="text-muted-foreground" />
-          <span>Comment</span>
+          <span>Note</span>
         </button>
       </div>
     </div>

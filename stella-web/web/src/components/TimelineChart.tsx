@@ -4,9 +4,9 @@ import { api } from "@/lib/api";
 import { BarChart3, ChevronDown, ChevronUp } from "lucide-react";
 import type { PostListParams } from "@/lib/types";
 
-const MONTH_LONG = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTH_MED = ["Ja", "Fe", "Mr", "Ap", "Ma", "Jn", "Jl", "Au", "Se", "Oc", "No", "De"];
-const MONTH_TINY = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_MED = ["Ja", "Fe", "Mr", "Ap", "Ma", "Jn", "Jl", "Au", "Se", "Oc", "No", "De"];
+const MONTHS_TINY = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
 interface TimelineChartProps {
   params: PostListParams;
@@ -16,16 +16,17 @@ interface TimelineChartProps {
 }
 
 function pickLabels(containerWidth: number, barCount: number): readonly string[] {
-  if (barCount === 0 || containerWidth === 0) return MONTH_TINY;
+  if (barCount === 0 || containerWidth === 0) return MONTHS_TINY;
   const barWidth = containerWidth / barCount;
-  if (barWidth >= 28) return MONTH_LONG;
-  if (barWidth >= 16) return MONTH_MED;
-  return MONTH_TINY;
+  if (barWidth >= 30) return MONTHS;
+  if (barWidth >= 18) return MONTHS_MED;
+  return MONTHS_TINY;
 }
 
 export function TimelineChart({ params, visible, onToggle, onMonthClick }: TimelineChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const measureRef = useCallback((node: HTMLDivElement | null) => {
     containerRef.current = node;
@@ -35,9 +36,7 @@ export function TimelineChart({ params, visible, onToggle, onMonthClick }: Timel
   useEffect(() => {
     if (!visible || !containerRef.current) return;
     const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width);
-      }
+      for (const entry of entries) setContainerWidth(entry.contentRect.width);
     });
     ro.observe(containerRef.current);
     return () => ro.disconnect();
@@ -67,30 +66,20 @@ export function TimelineChart({ params, visible, onToggle, onMonthClick }: Timel
   const barData = useMemo(() => {
     if (!counts || counts.length === 0) return [];
     const max = Math.max(...counts.map((c) => c.count));
-    const labels = isDaily ? MONTH_TINY : pickLabels(containerWidth, counts.length);
+    const labels = isDaily ? MONTHS_TINY : pickLabels(containerWidth, counts.length);
 
-    return counts.map((c) => {
+    return counts.map((c, i) => {
       const parts = c.month.split("-");
-      let label: string;
-      let subLabel: string | null = null;
-      if (isDaily) {
-        label = parts[2];
-        if (parts[2] === "01" || c === counts[0]) {
-          subLabel = MONTH_TINY[parseInt(parts[1], 10) - 1];
-        }
-      } else {
-        const mi = parseInt(parts[1], 10) - 1;
-        label = labels[mi];
-        if (mi === 0 || c === counts[0]) {
-          subLabel = "'" + parts[0].slice(2);
-        }
-      }
+      const mi = parseInt(parts[1], 10) - 1;
+      const isJan = mi === 0;
+      const isFirst = i === 0;
       return {
         key: c.month,
         count: c.count,
-        height: max > 0 ? (c.count / max) * 80 : 0,
-        label,
-        subLabel,
+        pct: max > 0 ? c.count / max : 0,
+        label: isDaily ? parts[2] : labels[mi],
+        year: "'" + parts[0].slice(2),
+        showYear: isJan || isFirst,
       };
     });
   }, [counts, isDaily, containerWidth]);
@@ -105,8 +94,8 @@ export function TimelineChart({ params, visible, onToggle, onMonthClick }: Timel
           <BarChart3 size={12} />
           Timeline
           {visible && total > 0 && (
-            <span className="text-[10px] opacity-70">
-              ({total} posts{isDaily ? ", daily" : ""})
+            <span className="text-[10px] opacity-60">
+              ({total}{isDaily ? " daily" : ""})
             </span>
           )}
         </span>
@@ -114,30 +103,52 @@ export function TimelineChart({ params, visible, onToggle, onMonthClick }: Timel
       </button>
 
       {visible && barData.length > 0 && (
-        <div className="px-3 pb-2" ref={measureRef}>
-          <div className="flex items-end w-full gap-1" style={{ height: 100 }}>
-            {barData.map((b) => (
-              <div key={b.key} className="flex-1 flex flex-col items-center min-w-0">
+        <div className="px-3 pb-2" ref={measureRef} onMouseLeave={() => setHoverIdx(null)}>
+          {/* Bars */}
+          <div className="flex items-end gap-1" style={{ height: 72 }}>
+            {barData.map((b, i) => (
+              <div
+                key={b.key}
+                className="flex-1 min-w-0 h-full flex items-end cursor-pointer"
+                onMouseEnter={() => setHoverIdx(i)}
+                onClick={() => onMonthClick?.(b.key)}
+              >
                 <div
-                  className="w-full bg-primary/60 hover:bg-primary rounded-t-sm transition-colors relative group cursor-pointer"
-                  style={{ height: Math.max(b.height, b.count > 0 ? 2 : 0) }}
-                  onClick={() => onMonthClick?.(b.key)}
-                >
-                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block bg-background border border-border rounded px-1.5 py-0.5 text-[10px] text-foreground whitespace-nowrap shadow-md z-10">
-                    {b.key}: {b.count}
-                  </div>
-                </div>
-                <span className="text-[9px] text-muted-foreground mt-0.5 leading-none w-full text-center overflow-hidden">
-                  {b.label}
-                </span>
-                {b.subLabel && (
-                  <span className="text-[8px] text-muted-foreground/60 leading-none">
-                    {b.subLabel}
-                  </span>
-                )}
+                  className={`w-full rounded-sm transition-colors duration-100 ${
+                    hoverIdx === i ? "bg-primary/60" : "bg-primary/25"
+                  }`}
+                  style={{ height: `${Math.max(b.pct * 100, b.count > 0 ? 4 : 0)}%` }}
+                />
               </div>
             ))}
           </div>
+
+          {/* Labels: month + year combined */}
+          <div className="flex gap-1 mt-1">
+            {barData.map((b) => (
+              <div key={b.key} className="flex-1 min-w-0 text-center overflow-hidden">
+                <div className={`text-[9px] leading-tight truncate ${
+                  b.showYear ? "text-foreground/70 font-semibold" : "text-muted-foreground/60"
+                }`}>
+                  {b.showYear ? b.year : b.label}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Hover tooltip */}
+          {hoverIdx !== null && barData[hoverIdx] && (
+            <div className="relative" style={{ height: 0 }}>
+              <div
+                className="absolute bottom-1 pointer-events-none bg-popover border border-border rounded px-1.5 py-0.5 text-[10px] text-popover-foreground shadow-sm z-10 whitespace-nowrap -translate-x-1/2"
+                style={{
+                  left: `${((hoverIdx + 0.5) / barData.length) * 100}%`,
+                }}
+              >
+                <span className="font-medium">{barData[hoverIdx].count}</span> posts
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

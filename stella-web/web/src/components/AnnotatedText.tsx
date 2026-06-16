@@ -34,11 +34,11 @@ export function AnnotatedText({ text, annotations, searchTerms, onAnnotationClic
         const topAnnotation = seg.annotations[seg.annotations.length - 1];
         const colors = getColorClasses(topAnnotation.color);
         const underlineColor: Record<string, string> = {
-          yellow: "decoration-yellow-400/70",
-          green: "decoration-green-400/70",
-          blue: "decoration-blue-400/70",
-          pink: "decoration-pink-400/70",
-          purple: "decoration-purple-400/70",
+          yellow: "decoration-yellow-400/50 dark:decoration-yellow-500/20",
+          green: "decoration-green-400/50 dark:decoration-green-500/20",
+          blue: "decoration-blue-400/50 dark:decoration-blue-500/20",
+          pink: "decoration-pink-400/50 dark:decoration-pink-500/20",
+          purple: "decoration-purple-400/50 dark:decoration-purple-500/20",
         };
 
         return (

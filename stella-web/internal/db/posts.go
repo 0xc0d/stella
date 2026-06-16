@@ -73,7 +73,7 @@ func buildWhereClause(params models.PostListParams) (string, []any) {
 	}
 	if params.DateTo != "" {
 		where = append(where, "p.date <= ?")
-		args = append(args, params.DateTo)
+		args = append(args, params.DateTo+" 23:59:59")
 	}
 	if params.Bookmarked != nil && *params.Bookmarked {
 		where = append(where, "p.is_bookmarked = 1")

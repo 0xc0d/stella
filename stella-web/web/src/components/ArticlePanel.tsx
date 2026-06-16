@@ -510,7 +510,7 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                     <button
                       onClick={() => deleteAnnotation.mutate({ id: c.id, postId: post!.id })}
                       className="p-0.5 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                      title="Delete comment"
+                      title="Delete note"
                     >
                       <Trash2 size={12} />
                     </button>
@@ -523,7 +523,7 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                 <textarea
                   value={articleCommentText}
                   onChange={(e) => setArticleCommentText(e.target.value)}
-                  placeholder="Add a comment about this article..."
+                  placeholder="Add a note about this article..."
                   className="flex-1 text-sm bg-muted/50 border border-border rounded-md p-2 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring resize-none"
                   rows={2}
                   autoFocus
@@ -619,7 +619,7 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                       {marginItems.map(a => (
                         <div
                           key={a.id}
-                          className="border border-border rounded-lg px-3 py-2 bg-background shadow-sm group/margin relative"
+                          className="border border-border rounded-lg px-3 py-2 bg-background dark:bg-muted shadow-sm group/margin relative"
                         >
                           <button
                             onClick={(e) => {
@@ -634,6 +634,13 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                           {editingMarginId === a.id ? (
                             <textarea
                               value={editingMarginText}
+                              ref={(el) => {
+                                if (el) {
+                                  el.style.height = "auto";
+                                  el.style.height = el.scrollHeight + "px";
+                                  el.focus();
+                                }
+                              }}
                               onChange={(e) => {
                                 setEditingMarginText(e.target.value);
                                 e.target.style.height = "auto";
@@ -641,8 +648,7 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                               }}
                               className="w-full bg-transparent border-none p-0 text-foreground placeholder:text-muted-foreground focus:outline-none resize-none leading-relaxed"
                               style={{ fontSize: commentFontSize }}
-                              placeholder="Add a comment..."
-                              autoFocus
+                              placeholder="Add a note..."
                               rows={1}
                               onKeyDown={(e) => {
                                 if (e.key === "Enter" && !e.shiftKey && editingMarginText.trim()) {

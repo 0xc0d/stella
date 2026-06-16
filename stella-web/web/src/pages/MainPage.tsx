@@ -282,8 +282,8 @@ export function MainPage() {
           {/* Unified advanced filters (includes date, title, text, tags, sites) */}
           <AdvancedFilter value={advFilter} onChange={setAdvFilter} />
 
-          {/* Timeline chart — hidden for archive sites */}
-          {!activeSiteIsArchive && <TimelineChart
+          {/* Timeline chart — hidden for archive sites and filtered views */}
+          {!activeSiteIsArchive && !showBookmarks && !showAnnotations && !activeTag && <TimelineChart
             params={listParams}
             visible={showTimeline}
             onToggle={() => setShowTimeline((v) => !v)}

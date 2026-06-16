@@ -169,11 +169,11 @@ function getCharOffset(container: HTMLElement, node: Node, offset: number): numb
 }
 
 export const ANNOTATION_COLORS = [
-  { name: "yellow", bg: "bg-yellow-200/50 dark:bg-yellow-500/30", dot: "bg-yellow-400" },
-  { name: "green", bg: "bg-green-200/50 dark:bg-green-500/30", dot: "bg-green-400" },
-  { name: "blue", bg: "bg-blue-200/50 dark:bg-blue-500/30", dot: "bg-blue-400" },
-  { name: "pink", bg: "bg-pink-200/50 dark:bg-pink-500/30", dot: "bg-pink-400" },
-  { name: "purple", bg: "bg-purple-200/50 dark:bg-purple-500/30", dot: "bg-purple-400" },
+  { name: "yellow", bg: "bg-yellow-200/40 dark:bg-yellow-500/15", dot: "bg-yellow-400" },
+  { name: "green", bg: "bg-green-200/40 dark:bg-green-500/15", dot: "bg-green-400" },
+  { name: "blue", bg: "bg-blue-200/40 dark:bg-blue-500/15", dot: "bg-blue-400" },
+  { name: "pink", bg: "bg-pink-200/40 dark:bg-pink-500/15", dot: "bg-pink-400" },
+  { name: "purple", bg: "bg-purple-200/40 dark:bg-purple-500/15", dot: "bg-purple-400" },
 ] as const;
 
 export function getColorClasses(colorName: string) {

@@ -36,7 +36,7 @@ export function AnnotationPopover({ annotation, position, onUpdate, onDelete }: 
           onChange={(e) => setNoteText(e.target.value)}
           className="w-full text-sm bg-transparent border-none p-0 text-foreground placeholder:text-muted-foreground focus:outline-none resize-none"
           rows={2}
-          placeholder="Add a comment..."
+          placeholder="Add a note..."
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
