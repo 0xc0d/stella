@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -57,10 +58,21 @@ func (h *Hub) Broadcast(evt Event) {
 		return
 	}
 	h.mu.RLock()
-	defer h.mu.RUnlock()
+	var dead []*websocket.Conn
 	for conn := range h.clients {
+		conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 		if err := conn.WriteMessage(websocket.TextMessage, data); err != nil {
 			conn.Close()
+			dead = append(dead, conn)
 		}
+	}
+	h.mu.RUnlock()
+
+	if len(dead) > 0 {
+		h.mu.Lock()
+		for _, conn := range dead {
+			delete(h.clients, conn)
+		}
+		h.mu.Unlock()
 	}
 }

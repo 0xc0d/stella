@@ -17,7 +17,7 @@ func (d *DB) DeleteSession(token string) error {
 
 func (d *DB) ValidateSession(token string) (bool, error) {
 	var expiresStr string
-	err := d.db.QueryRow(`SELECT expires_at FROM sessions WHERE token = ?`, token).Scan(&expiresStr)
+	err := d.read.QueryRow(`SELECT expires_at FROM sessions WHERE token = ?`, token).Scan(&expiresStr)
 	if err != nil {
 		return false, nil
 	}

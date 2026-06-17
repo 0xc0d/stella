@@ -49,6 +49,7 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
   const [editingCommentText, setEditingCommentText] = useState("");
   const [editingMarginId, setEditingMarginId] = useState<number | null>(null);
   const [editingMarginText, setEditingMarginText] = useState("");
+  const [notesVisible, setNotesVisible] = useState(true);
   const selectionToolbarRef = useRef<{ top: number; left: number } | null>(null);
   const activePopoverRef = useRef<{ annotationId: number; position: { top: number; left: number } } | null>(null);
   const annotationsRef = useRef(annotations);
@@ -325,6 +326,8 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
     ? mapAnnotationsToParagraphs(paragraphs, annotations)
     : new Map();
 
+  const hasAnyNotes = (annotations ?? []).some(a => a.note || a.start_offset == null);
+
   return (
     <div ref={containerRef} className="p-6 overflow-y-auto h-full select-text">
       <div className="flex justify-between items-start mb-4">
@@ -370,6 +373,15 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
         >
           {post.is_read ? <EyeOff size={14} /> : <Eye size={14} />}
           {post.is_read ? "Mark unread" : "Mark read"}
+        </button>
+        <button
+          onClick={() => setNotesVisible(!notesVisible)}
+          className={`flex items-center gap-1 ${hasAnyNotes ? "text-muted-foreground hover:text-foreground" : "text-muted-foreground/40 cursor-default"}`}
+          title={notesVisible ? "Hide notes" : "Show notes"}
+          disabled={!hasAnyNotes}
+        >
+          {notesVisible ? <EyeOff size={14} /> : <Eye size={14} />}
+          {notesVisible ? "Hide notes" : "Show notes"}
         </button>
         <a
           href={post.url}
@@ -464,12 +476,12 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
         </div>
       </div>
 
-      {/* Article-level comments */}
+      {/* Article-level notes */}
       {(() => {
         const articleComments = (annotations ?? []).filter(a => a.start_offset == null);
         return (
           <div className="mb-4">
-            {articleComments.length > 0 && (
+            {notesVisible && articleComments.length > 0 && (
               <div className="space-y-2 mb-2">
                 {articleComments.map(c => (
                   <div key={c.id} className="flex items-start gap-2 bg-muted/50 rounded-lg px-3 py-2 group" style={{ fontSize: commentFontSize }}>
@@ -572,7 +584,7 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                 className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
               >
                 <MessageSquare size={14} />
-                <span>Add comment</span>
+                <span>Add note</span>
               </button>
             )}
           </div>
@@ -614,8 +626,8 @@ export function ArticlePanel({ postId, onClose, focusMode, onToggleFocus, highli
                       onAnnotationClick={handleAnnotationClick}
                     />
                   </p>
-                  {marginItems.length > 0 && (
-                    <div className="w-56 shrink-0 space-y-2 pt-0.5 hidden lg:block">
+                  {notesVisible && marginItems.length > 0 && (
+                    <div className="w-56 shrink-0 space-y-2 pt-0.5 pb-4 hidden lg:block">
                       {marginItems.map(a => (
                         <div
                           key={a.id}

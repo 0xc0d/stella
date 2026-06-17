@@ -21,7 +21,9 @@ func (d *DB) ListFilters() ([]models.SavedFilter, error) {
 		if err := rows.Scan(&f.ID, &f.Name, &specJSON, &f.IsHistory, &f.CreatedAt); err != nil {
 			return nil, err
 		}
-		json.Unmarshal([]byte(specJSON), &f.Spec)
+		if err := json.Unmarshal([]byte(specJSON), &f.Spec); err != nil {
+			continue
+		}
 		filters = append(filters, f)
 	}
 	return filters, rows.Err()

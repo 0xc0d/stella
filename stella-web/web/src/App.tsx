@@ -12,11 +12,15 @@ function AppRoutes() {
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   useEffect(() => {
-    fetch("/api/sites")
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    fetch("/api/sites", { signal: controller.signal })
       .then((r) => {
         setAuthed(r.ok);
       })
-      .catch(() => setAuthed(false));
+      .catch(() => setAuthed(false))
+      .finally(() => clearTimeout(timeout));
+    return () => { controller.abort(); clearTimeout(timeout); };
   }, []);
 
   if (authed === null) {

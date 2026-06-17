@@ -17,6 +17,10 @@ async function fetchJSON<T>(url: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || res.statusText);
   }
+  const ct = res.headers?.get?.("content-type") || "";
+  if (ct && !ct.includes("application/json")) {
+    throw new Error("unexpected response type: " + ct);
+  }
   return res.json();
 }
 

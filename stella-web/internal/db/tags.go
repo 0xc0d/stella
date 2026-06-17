@@ -79,10 +79,11 @@ func (d *DB) GetPostTags(postID int64) ([]string, error) {
 }
 
 func (d *DB) GetOrCreateTag(name string) (int64, error) {
-	var id int64
-	err := d.db.QueryRow("SELECT id FROM tags WHERE name = ?", name).Scan(&id)
-	if err == nil {
-		return id, nil
+	_, err := d.db.Exec("INSERT OR IGNORE INTO tags (name) VALUES (?)", name)
+	if err != nil {
+		return 0, err
 	}
-	return d.CreateTag(name)
+	var id int64
+	err = d.db.QueryRow("SELECT id FROM tags WHERE name = ?", name).Scan(&id)
+	return id, err
 }

@@ -8,13 +8,13 @@ import (
 	"strings"
 )
 
-// normalizeURL applies the same normalization as cmd/import/main.go.
+var reEnPrefix = regexp.MustCompile(`^(https?://[^/]+)/en/`)
+
 func normalizeURL(u string) string {
 	u = strings.TrimSpace(u)
 	u = strings.TrimRight(u, "/")
 	u = strings.ToLower(u)
-	re := regexp.MustCompile(`^(https?://[^/]+)/en/`)
-	return re.ReplaceAllString(u, "${1}/")
+	return reEnPrefix.ReplaceAllString(u, "${1}/")
 }
 
 func contains(ids []int64, id int64) bool {
@@ -104,10 +104,14 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					continue
 				}
-				existing, _ := s.db.GetPostTagIDs(postID)
+				existing, err := s.db.GetPostTagIDs(postID)
+				if err != nil {
+					continue
+				}
 				if !contains(existing, tagID) {
-					s.db.SetPostTags(postID, append(existing, tagID))
-					tagged++
+					if err := s.db.SetPostTags(postID, append(existing, tagID)); err == nil {
+						tagged++
+					}
 				}
 			}
 		}
@@ -158,10 +162,14 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 				if err != nil {
 					continue
 				}
-				existing, _ := s.db.GetPostTagIDs(postID)
+				existing, err := s.db.GetPostTagIDs(postID)
+				if err != nil {
+					continue
+				}
 				if !contains(existing, tagID) {
-					s.db.SetPostTags(postID, append(existing, tagID))
-					tagged++
+					if err := s.db.SetPostTags(postID, append(existing, tagID)); err == nil {
+						tagged++
+					}
 				}
 			}
 		}

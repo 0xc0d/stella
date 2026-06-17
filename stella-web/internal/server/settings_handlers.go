@@ -11,6 +11,10 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, settings)
 }
 
+var allowedSettings = map[string]bool{
+	"font_family": true, "font_size": true, "line_height": true,
+}
+
 func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var body map[string]string
 	if err := readJSON(r, &body); err != nil {
@@ -19,6 +23,10 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for k, v := range body {
+		if !allowedSettings[k] {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown setting: " + k})
+			return
+		}
 		if err := s.db.SetSetting(k, v); err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 			return

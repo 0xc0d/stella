@@ -68,10 +68,16 @@ func (s *Server) handleUpdatePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.IsRead != nil {
-		s.db.UpdatePostRead(id, *body.IsRead)
+		if err := s.db.UpdatePostRead(id, *body.IsRead); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 	}
 	if body.IsBookmarked != nil {
-		s.db.UpdatePostBookmark(id, *body.IsBookmarked)
+		if err := s.db.UpdatePostBookmark(id, *body.IsBookmarked); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -139,16 +145,30 @@ func (s *Server) handleBulkUpdatePosts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var failed int
 	for _, id := range body.IDs {
 		if body.IsRead != nil {
-			s.db.UpdatePostRead(id, *body.IsRead)
+			if err := s.db.UpdatePostRead(id, *body.IsRead); err != nil {
+				failed++
+				continue
+			}
 		}
 		if body.IsBookmarked != nil {
-			s.db.UpdatePostBookmark(id, *body.IsBookmarked)
+			if err := s.db.UpdatePostBookmark(id, *body.IsBookmarked); err != nil {
+				failed++
+				continue
+			}
 		}
 		if body.TagIDs != nil {
-			s.db.SetPostTags(id, body.TagIDs)
+			if err := s.db.SetPostTags(id, body.TagIDs); err != nil {
+				failed++
+				continue
+			}
 		}
+	}
+	if failed > 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"status": "partial", "failed": failed})
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"math"
 	"strings"
 
@@ -24,11 +25,13 @@ func (d *DB) InsertPost(p models.Post) (int64, error) {
 		return 0, err
 	}
 	if id > 0 {
-		d.db.Exec(
+		if _, err := d.db.Exec(
 			`INSERT INTO posts_fts(rowid, title, title_translated, text, text_translated)
 			 VALUES (?, ?, ?, ?, ?)`,
 			id, p.Title, p.TitleTranslated, p.Text, p.TextTranslated,
-		)
+		); err != nil {
+			log.Printf("fts insert post %d: %v", id, err)
+		}
 	}
 	return id, nil
 }
@@ -90,7 +93,7 @@ func buildWhereClause(params models.PostListParams) (string, []any) {
 	}
 	if params.Query != "" {
 		where = append(where, "p.id IN (SELECT rowid FROM posts_fts WHERE posts_fts MATCH ?)")
-		args = append(args, "{title title_translated}: "+escapeFTS(params.Query))
+		args = append(args, "{title title_translated}: "+prefixFTS(params.Query))
 	}
 	if params.TitleWords != "" {
 		ftsQ, ftsArgs := buildFTSWordFilter(params.TitleWords, params.TitleMode, "title title_translated")
@@ -173,6 +176,10 @@ func (d *DB) SearchPosts(query string, limit int) ([]models.Post, error) {
 	if limit < 1 || limit > 100 {
 		limit = 20
 	}
+	escaped := prefixFTS(query)
+	if escaped == "" {
+		return []models.Post{}, nil
+	}
 	rows, err := d.read.Query(`
 		SELECT p.id, p.site_id, p.title, p.title_translated, p.url, p.date,
 			   p.language, p.is_read, p.is_bookmarked, p.created_at, s.name, s.slug,
@@ -182,7 +189,7 @@ func (d *DB) SearchPosts(query string, limit int) ([]models.Post, error) {
 		JOIN sites s ON s.id = p.site_id
 		WHERE posts_fts MATCH ?
 		ORDER BY rank
-		LIMIT ?`, query, limit)
+		LIMIT ?`, escaped, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -283,6 +290,10 @@ func buildWordFilter(words string, mode string, cols []string) (string, []any) {
 	return "(" + strings.Join(clauses, joiner) + ")", args
 }
 
+var ftsKeywords = map[string]bool{
+	"AND": true, "OR": true, "NOT": true, "NEAR": true,
+}
+
 func escapeFTS(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -297,7 +308,27 @@ func escapeFTS(s string) string {
 			b.WriteRune(r)
 		}
 	}
-	return strings.TrimSpace(b.String())
+	cleaned := strings.TrimSpace(b.String())
+	words := strings.Fields(cleaned)
+	var kept []string
+	for _, w := range words {
+		if !ftsKeywords[strings.ToUpper(w)] {
+			kept = append(kept, w)
+		}
+	}
+	return strings.Join(kept, " ")
+}
+
+func prefixFTS(s string) string {
+	escaped := escapeFTS(s)
+	if escaped == "" {
+		return escaped
+	}
+	words := strings.Fields(escaped)
+	for i, w := range words {
+		words[i] = w + "*"
+	}
+	return strings.Join(words, " ")
 }
 
 func buildFTSWordFilter(words string, mode string, cols string) (string, []any) {

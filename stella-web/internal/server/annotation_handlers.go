@@ -79,14 +79,11 @@ func (s *Server) handleUpdateAnnotation(w http.ResponseWriter, r *http.Request) 
 
 	var body struct {
 		Note  *string `json:"note"`
-		Color string  `json:"color"`
+		Color *string `json:"color"`
 	}
 	if err := readJSON(r, &body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid body"})
 		return
-	}
-	if body.Color == "" {
-		body.Color = "yellow"
 	}
 
 	if err := s.db.UpdateAnnotation(id, body.Note, body.Color); err != nil {

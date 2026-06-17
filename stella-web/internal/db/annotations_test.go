@@ -61,7 +61,8 @@ func TestAnnotationCRUD(t *testing.T) {
 	}
 
 	newNote := "updated note"
-	err = d.UpdateAnnotation(id, &newNote, "green")
+	newColor := "green"
+	err = d.UpdateAnnotation(id, &newNote, &newColor)
 	if err != nil {
 		t.Fatalf("UpdateAnnotation: %v", err)
 	}

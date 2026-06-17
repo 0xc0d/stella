@@ -23,7 +23,8 @@ export function useWebSocket() {
       } catch { /* ignore parse errors */ }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (e) => {
+      if (e.code === 1008 || e.code === 1003) return;
       reconnectTimer.current = setTimeout(connect, 5000);
     };
 

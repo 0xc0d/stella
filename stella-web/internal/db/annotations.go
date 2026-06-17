@@ -1,6 +1,8 @@
 package db
 
 import (
+	"strings"
+
 	"github.com/0xc0d/stella-web/internal/models"
 )
 
@@ -37,10 +39,24 @@ func (d *DB) ListAnnotationsByPost(postID int64) ([]models.Annotation, error) {
 	return annotations, rows.Err()
 }
 
-func (d *DB) UpdateAnnotation(id int64, note *string, color string) error {
+func (d *DB) UpdateAnnotation(id int64, note *string, color *string) error {
+	var sets []string
+	var args []any
+	if note != nil {
+		sets = append(sets, "note = ?")
+		args = append(args, *note)
+	}
+	if color != nil {
+		sets = append(sets, "color = ?")
+		args = append(args, *color)
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	args = append(args, id)
 	_, err := d.db.Exec(
-		`UPDATE annotations SET note = ?, color = ? WHERE id = ?`,
-		note, color, id,
+		"UPDATE annotations SET "+strings.Join(sets, ", ")+" WHERE id = ?",
+		args...,
 	)
 	return err
 }
