@@ -36,6 +36,24 @@ func (d *DB) InsertPost(p models.Post) (int64, error) {
 	return id, nil
 }
 
+func (d *DB) GetPostByNormURL(normURL string) (*models.Post, error) {
+	var p models.Post
+	err := d.read.QueryRow(`
+		SELECT p.id, p.site_id, p.title, p.title_translated, p.url, p.norm_url,
+			   p.date, p.text, p.text_translated, p.language, p.is_read, p.is_bookmarked,
+			   p.created_at, s.name, s.slug
+		FROM posts p
+		JOIN sites s ON s.id = p.site_id
+		WHERE p.norm_url = ?`, normURL,
+	).Scan(&p.ID, &p.SiteID, &p.Title, &p.TitleTranslated, &p.URL, &p.NormURL,
+		&p.Date, &p.Text, &p.TextTranslated, &p.Language, &p.IsRead, &p.IsBookmarked,
+		&p.CreatedAt, &p.SiteName, &p.SiteSlug)
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 func (d *DB) GetPost(id int64) (*models.Post, error) {
 	var p models.Post
 	err := d.read.QueryRow(`
@@ -129,7 +147,8 @@ func (d *DB) ListPosts(params models.PostListParams) (*models.PostListResult, er
 
 	listSQL := fmt.Sprintf(`
 		SELECT p.id, p.site_id, p.title, p.title_translated, p.url, p.date,
-			   p.language, p.is_read, p.is_bookmarked, p.created_at, s.name, s.slug
+			   p.language, p.is_read, p.is_bookmarked, p.created_at, s.name, s.slug,
+			   (SELECT COUNT(*) FROM annotations a WHERE a.post_id = p.id) AS annotation_count
 		FROM posts p
 		JOIN sites s ON s.id = p.site_id
 		%s
@@ -147,7 +166,7 @@ func (d *DB) ListPosts(params models.PostListParams) (*models.PostListResult, er
 	for rows.Next() {
 		var p models.Post
 		if err := rows.Scan(&p.ID, &p.SiteID, &p.Title, &p.TitleTranslated, &p.URL, &p.Date,
-			&p.Language, &p.IsRead, &p.IsBookmarked, &p.CreatedAt, &p.SiteName, &p.SiteSlug); err != nil {
+			&p.Language, &p.IsRead, &p.IsBookmarked, &p.CreatedAt, &p.SiteName, &p.SiteSlug, &p.AnnotationCount); err != nil {
 			return nil, err
 		}
 		posts = append(posts, p)

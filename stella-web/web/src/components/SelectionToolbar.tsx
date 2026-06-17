@@ -25,7 +25,7 @@ export function SelectionToolbar({ position, onHighlight, onComment, onRemoveHig
 
   return (
     <div
-      className="fixed z-[100] bg-background border border-border rounded-xl shadow-lg min-w-[200px] overflow-hidden"
+      className="fixed z-[100] bg-background border border-border rounded-xl shadow-lg min-w-[200px] overflow-hidden animate-in fade-in-0 zoom-in-95 duration-150"
       style={{ top: position.top, left: position.left }}
       onMouseDown={(e) => e.preventDefault()}
     >

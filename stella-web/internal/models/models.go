@@ -32,9 +32,10 @@ type Post struct {
 	IsRead          bool     `json:"is_read"`
 	IsBookmarked    bool     `json:"is_bookmarked"`
 	CreatedAt       string   `json:"created_at"`
-	SiteName string   `json:"site_name,omitempty"`
-	SiteSlug string   `json:"site_slug,omitempty"`
-	Tags     []string `json:"tags,omitempty"`
+	SiteName        string   `json:"site_name,omitempty"`
+	SiteSlug        string   `json:"site_slug,omitempty"`
+	Tags            []string `json:"tags,omitempty"`
+	AnnotationCount int      `json:"annotation_count,omitempty"`
 }
 
 type Tag struct {

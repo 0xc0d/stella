@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Trash2 } from "lucide-react";
 import { ANNOTATION_COLORS, getColorClasses } from "@/lib/annotations";
 import type { Annotation } from "@/lib/types";
@@ -11,13 +11,39 @@ interface AnnotationPopoverProps {
   onClose: () => void;
 }
 
-export function AnnotationPopover({ annotation, position, onUpdate, onDelete }: AnnotationPopoverProps) {
+export function AnnotationPopover({ annotation, position, onUpdate, onDelete, onClose }: AnnotationPopoverProps) {
   const [noteText, setNoteText] = useState(annotation.note ?? "");
   const colors = getColorClasses(annotation.color);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const noteTextRef = useRef(noteText);
+  noteTextRef.current = noteText;
+
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      const current = noteTextRef.current.trim();
+      const original = annotation.note?.trim() ?? "";
+      if (current !== original) {
+        onUpdate({ note: current || undefined });
+      }
+    };
+  }, []);
+
+  function saveAndClose() {
+    const current = noteText.trim();
+    const original = annotation.note?.trim() ?? "";
+    if (current !== original) {
+      onUpdate({ note: current || undefined });
+    }
+    onClose();
+  }
 
   return (
     <div
-      className="fixed z-[100] bg-background border border-border rounded-lg shadow-lg w-[280px]"
+      className="fixed z-[100] bg-background border border-border rounded-lg shadow-lg w-[280px] animate-in fade-in-0 zoom-in-95 duration-150"
       style={{ top: Math.min(position.top + 8, window.innerHeight - 250), left: Math.min(position.left, window.innerWidth - 300) }}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -32,6 +58,7 @@ export function AnnotationPopover({ annotation, position, onUpdate, onDelete }: 
 
       <div className="px-3 py-2">
         <textarea
+          ref={textareaRef}
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
           className="w-full text-sm bg-transparent border-none p-0 text-foreground placeholder:text-muted-foreground focus:outline-none resize-none"
@@ -41,9 +68,10 @@ export function AnnotationPopover({ annotation, position, onUpdate, onDelete }: 
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               onUpdate({ note: noteText || undefined, color: annotation.color });
+              onClose();
             }
             if (e.key === "Escape") {
-              setNoteText(annotation.note ?? "");
+              saveAndClose();
             }
           }}
         />

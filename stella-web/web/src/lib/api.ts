@@ -115,6 +115,9 @@ export const api = {
   scrapeAll: () =>
     fetchJSON<{ status: string }>("/scrape", { method: "POST" }),
 
+  scrapeDoc: (url: string) =>
+    fetchJSON<Record<string, unknown>>("/scrape/doc", { method: "POST", body: JSON.stringify({ url }) }),
+
   getVersion: () => fetchJSON<{ version: string }>("/version"),
 
   getAnnotations: (postId: number) =>

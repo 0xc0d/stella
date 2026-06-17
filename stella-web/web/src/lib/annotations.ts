@@ -116,26 +116,52 @@ export function selectionToTextOffsets(
   const selectedText = sel.toString().trim();
   if (!selectedText) return null;
 
-  let pIndex = -1;
+  let startPIndex = -1;
+  let endPIndex = -1;
   for (let i = 0; i < paragraphEls.length; i++) {
-    if (paragraphEls[i].contains(range.startContainer) && paragraphEls[i].contains(range.endContainer)) {
-      pIndex = i;
-      break;
-    }
+    if (paragraphEls[i].contains(range.startContainer)) startPIndex = i;
+    if (paragraphEls[i].contains(range.endContainer)) endPIndex = i;
   }
-  if (pIndex < 0) return null;
+  if (startPIndex < 0) return null;
 
-  const pEl = paragraphEls[pIndex];
-  const startCharOffset = getCharOffset(pEl, range.startContainer, range.startOffset);
-  const endCharOffset = getCharOffset(pEl, range.endContainer, range.endOffset);
+  // End container outside any paragraph (e.g. triple-click extends into parent div)
+  // Find the last paragraph that intersects the range
+  if (endPIndex < 0) {
+    for (let i = paragraphEls.length - 1; i >= startPIndex; i--) {
+      if (range.intersectsNode(paragraphEls[i])) {
+        endPIndex = i;
+        break;
+      }
+    }
+    if (endPIndex < 0) endPIndex = startPIndex;
+  }
 
-  if (startCharOffset < 0 || endCharOffset < 0 || startCharOffset >= endCharOffset) return null;
+  const startCharOffset = getCharOffset(paragraphEls[startPIndex], range.startContainer, range.startOffset);
+  if (startCharOffset < 0) return null;
 
-  const fullStart = paragraphs[pIndex].fullTextStart + startCharOffset;
-  const fullEnd = paragraphs[pIndex].fullTextStart + endCharOffset;
+  const fullStart = paragraphs[startPIndex].fullTextStart + startCharOffset;
+  let fullEnd: number;
+
+  if (paragraphEls[endPIndex].contains(range.endContainer)) {
+    const endCharOffset = getCharOffset(paragraphEls[endPIndex], range.endContainer, range.endOffset);
+    // If end lands at offset 0 of a later paragraph, the real end is the previous paragraph's end
+    // (browser triple-click selects "start of P0" to "start of P1")
+    if (endPIndex > startPIndex && (endCharOffset <= 0 || endCharOffset < 0)) {
+      fullEnd = paragraphs[endPIndex - 1].fullTextStart + paragraphs[endPIndex - 1].text.length;
+      endPIndex = endPIndex - 1;
+    } else if (endCharOffset < 0) {
+      return null;
+    } else {
+      fullEnd = paragraphs[endPIndex].fullTextStart + endCharOffset;
+    }
+  } else {
+    fullEnd = paragraphs[endPIndex].fullTextStart + paragraphs[endPIndex].text.length;
+  }
+
+  if (fullStart >= fullEnd) return null;
 
   return {
-    paragraphIndex: pIndex,
+    paragraphIndex: startPIndex,
     startOffset: fullStart,
     endOffset: fullEnd,
     text: selectedText,
@@ -169,11 +195,11 @@ function getCharOffset(container: HTMLElement, node: Node, offset: number): numb
 }
 
 export const ANNOTATION_COLORS = [
-  { name: "yellow", bg: "bg-yellow-200/40 dark:bg-yellow-500/15", dot: "bg-yellow-400" },
-  { name: "green", bg: "bg-green-200/40 dark:bg-green-500/15", dot: "bg-green-400" },
-  { name: "blue", bg: "bg-blue-200/40 dark:bg-blue-500/15", dot: "bg-blue-400" },
-  { name: "pink", bg: "bg-pink-200/40 dark:bg-pink-500/15", dot: "bg-pink-400" },
-  { name: "purple", bg: "bg-purple-200/40 dark:bg-purple-500/15", dot: "bg-purple-400" },
+  { name: "yellow", bg: "bg-yellow-200/40 dark:bg-yellow-400/25", dot: "bg-yellow-400" },
+  { name: "green", bg: "bg-green-200/40 dark:bg-green-400/25", dot: "bg-green-400" },
+  { name: "blue", bg: "bg-blue-200/40 dark:bg-blue-400/25", dot: "bg-blue-400" },
+  { name: "pink", bg: "bg-pink-200/40 dark:bg-pink-400/25", dot: "bg-pink-400" },
+  { name: "purple", bg: "bg-purple-200/40 dark:bg-purple-400/25", dot: "bg-purple-400" },
 ] as const;
 
 export function getColorClasses(colorName: string) {

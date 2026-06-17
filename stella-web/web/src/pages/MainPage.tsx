@@ -15,6 +15,7 @@ import { Menu, X } from "lucide-react";
 import { ActiveFilters } from "@/components/ActiveFilters";
 import { AdvancedFilter, useDebounce } from "@/components/AdvancedFilter";
 import { TimelineChart } from "@/components/TimelineChart";
+import { ArchiveImportBar } from "@/components/ArchiveImportBar";
 import type { AdvancedFilterState } from "@/components/AdvancedFilter";
 import { useSites } from "@/hooks/use-sites";
 
@@ -315,6 +316,10 @@ export function MainPage() {
             onClearBookmarks={() => { setShowBookmarks(false); setSelectedPostId(null); }}
             onClearDates={() => setAdvFilter(f => ({ ...f, dateFrom: "", dateTo: "" }))}
           />
+
+          {activeSiteIsArchive && (
+            <ArchiveImportBar onImported={(id) => setSelectedPostId(id)} />
+          )}
 
           <PostList
             params={listParams}

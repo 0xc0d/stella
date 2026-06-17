@@ -77,9 +77,9 @@ export function TimelineChart({ params, visible, onToggle, onMonthClick }: Timel
         key: c.month,
         count: c.count,
         pct: max > 0 ? c.count / max : 0,
-        label: isDaily ? parts[2] : labels[mi],
+        label: isDaily ? String(parseInt(parts[2], 10)) : labels[mi],
         year: "'" + parts[0].slice(2),
-        showYear: isJan || isFirst,
+        showYear: isDaily ? false : (isJan || isFirst),
       };
     });
   }, [counts, isDaily, containerWidth]);

@@ -14,6 +14,7 @@
   --color-accent-foreground: oklch(0.205 0 0);
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-ring: oklch(0.708 0 0);
+  --color-link: oklch(0.55 0.15 25);
   --radius: 0.625rem;
 }
 
@@ -27,6 +28,72 @@
   --color-primary-foreground: oklch(0.205 0 0);
   --color-accent: oklch(0.269 0 0);
   --color-accent-foreground: oklch(0.985 0 0);
+  --color-link: oklch(0.65 0.14 25);
   --color-destructive: oklch(0.65 0.2 25);
   --color-ring: oklch(0.439 0 0);
+}
+
+/* Animation utilities */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slide-in-from-top { from { transform: translateY(-4px); } to { transform: translateY(0); } }
+@keyframes slide-in-from-right { from { transform: translateX(8px); } to { transform: translateX(0); } }
+@keyframes slide-out-to-right { to { transform: translateX(12px); opacity: 0; } }
+@keyframes zoom-in { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes zoom-out { from { transform: scale(1); opacity: 1; } to { transform: scale(0.95); opacity: 0; } }
+@keyframes note-delete { to { transform: translateX(16px); opacity: 0; } }
+@keyframes remark-flash {
+  0% { background-color: color-mix(in srgb, var(--color-primary) 20%, transparent); }
+  100% { background-color: transparent; }
+}
+.remark-flash { animation: remark-flash 1.5s ease-out; }
+
+.animate-in {
+  animation-fill-mode: both;
+}
+.fade-in-0 {
+  animation: fade-in 150ms ease-out both;
+}
+.zoom-in-95 {
+  animation: zoom-in 150ms ease-out both;
+}
+.slide-in-from-top-1 {
+  animation: slide-in-from-top 150ms ease-out both, fade-in 150ms ease-out both;
+}
+.slide-in-from-right-2 {
+  animation: slide-in-from-right 200ms ease-out both, fade-in 200ms ease-out both;
+}
+
+/* Exit animations */
+.animate-out-zoom {
+  animation: zoom-out 120ms ease-in both;
+  pointer-events: none;
+}
+.animate-out-slide-right {
+  animation: slide-out-to-right 200ms ease-in both;
+  pointer-events: none;
+}
+.animate-note-delete {
+  animation: note-delete 180ms ease-out both;
+  pointer-events: none;
+}
+
+/* Highlight hover glow */
+span[class*="bg-yellow"] { transition: box-shadow 150ms ease, filter 150ms ease; }
+span[class*="bg-green"] { transition: box-shadow 150ms ease, filter 150ms ease; }
+span[class*="bg-blue"] { transition: box-shadow 150ms ease, filter 150ms ease; }
+span[class*="bg-pink"] { transition: box-shadow 150ms ease, filter 150ms ease; }
+span[class*="bg-purple"] { transition: box-shadow 150ms ease, filter 150ms ease; }
+span[class*="bg-yellow"]:hover { box-shadow: 0 0 0 2px oklch(0.9 0.1 90 / 0.3); }
+span[class*="bg-green"]:hover { box-shadow: 0 0 0 2px oklch(0.8 0.15 145 / 0.3); }
+span[class*="bg-blue"]:hover { box-shadow: 0 0 0 2px oklch(0.8 0.15 240 / 0.3); }
+span[class*="bg-pink"]:hover { box-shadow: 0 0 0 2px oklch(0.8 0.15 0 / 0.3); }
+span[class*="bg-purple"]:hover { box-shadow: 0 0 0 2px oklch(0.8 0.15 300 / 0.3); }
+
+/* Margin note card hover lift */
+.group\/margin {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.group\/margin:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px oklch(0 0 0 / 0.08);
 }

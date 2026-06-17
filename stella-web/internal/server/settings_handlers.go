@@ -13,6 +13,7 @@ func (s *Server) handleGetSettings(w http.ResponseWriter, r *http.Request) {
 
 var allowedSettings = map[string]bool{
 	"font_family": true, "font_size": true, "line_height": true,
+	"theme_id": true, "theme_mode": true,
 }
 
 func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,7 @@ export interface Post {
   site_name: string;
   site_slug: string;
   tags?: string[];
+  annotation_count?: number;
 }
 
 export interface PostListResult {

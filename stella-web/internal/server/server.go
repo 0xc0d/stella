@@ -76,6 +76,7 @@ func New(database *db.DB, a *auth.Auth, staticFS *embed.FS, version string) *Ser
 
 		r.Post("/api/sites/{slug}/scrape", s.handleScrapeSite)
 		r.Post("/api/scrape", s.handleScrapeAll)
+		r.Post("/api/scrape/doc", s.handleScrapeDoc)
 	})
 
 	if staticFS != nil {
